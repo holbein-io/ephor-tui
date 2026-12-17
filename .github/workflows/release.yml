@@ -1,0 +1,108 @@
+name: Release
+
+# release-please keeps a release PR open on main. Merging it tags vX.Y.Z and creates the
+# GitHub Release; the binaries job then attaches archives for that version. Tags created
+# with GITHUB_TOKEN do not trigger other workflows, hence one workflow. Run it manually
+# with a tag to republish that release's binaries.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to republish (e.g. v0.1.0)
+        required: true
+        type: string
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  release-please:
+    name: Release PR / Tag
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      created: ${{ inputs.tag != '' || steps.rp.outputs.release_created == 'true' }}
+      tag: ${{ inputs.tag || steps.rp.outputs.tag_name }}
+      version: ${{ steps.republish.outputs.version || steps.rp.outputs.version }}
+    steps:
+      # Release PRs opened with GITHUB_TOKEN do not trigger CI, so the required checks on
+      # main would never report. A GitHub App token avoids that. Configure the app via the
+      # RELEASE_APP_ID variable and RELEASE_APP_PRIVATE_KEY secret; falls back to GITHUB_TOKEN.
+      - uses: actions/create-github-app-token@v2
+        id: app-token
+        if: github.event_name == 'push' && vars.RELEASE_APP_ID != ''
+        with:
+          app-id: ${{ vars.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+
+      - uses: googleapis/release-please-action@v4
+        id: rp
+        if: github.event_name == 'push'
+        with:
+          token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+      - name: Check release to republish
+        id: republish
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          gh release view "$TAG" > /dev/null
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+  binaries:
+    name: Release binaries
+    needs: release-please
+    if: needs.release-please.outputs.created == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release-please.outputs.tag }}
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Build archives
+        env:
+          VERSION: ${{ needs.release-please.outputs.version }}
+        run: |
+          mkdir -p dist
+          for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64; do
+            os=${target%/*} arch=${target#*/}
+            name="ephor-tui_${VERSION}_${os}_${arch}"
+            ext=""; [ "$os" = windows ] && ext=".exe"
+            mkdir -p "build/$name"
+            CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath \
+              -ldflags="-s -w -X main.version=${VERSION}" \
+              -o "build/$name/ephor-tui$ext" ./cmd/ephor-tui
+            cp LICENSE README.md "build/$name/"
+            if [ "$os" = windows ]; then
+              (cd build && zip -qr "../dist/$name.zip" "$name")
+            else
+              tar -C build -czf "dist/$name.tar.gz" "$name"
+            fi
+          done
+          (cd dist && sha256sum * > checksums.txt)
+
+      - name: Upload to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.release-please.outputs.tag }}
+        run: gh release upload "$TAG" dist/* --clobber

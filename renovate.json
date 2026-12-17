@@ -1,0 +1,47 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    ":semanticCommits",
+    "helpers:pinGitHubActionDigests"
+  ],
+  "labels": ["dependencies"],
+  "minimumReleaseAge": "3 days",
+  "postUpdateOptions": ["gomodTidy"],
+  "osvVulnerabilityAlerts": true,
+  "vulnerabilityAlerts": {
+    "labels": ["dependencies", "security"],
+    "minimumReleaseAge": null
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Tool versions annotated with a `# renovate:` comment in workflows",
+      "managerFilePatterns": ["/^\\.github/workflows/.+\\.ya?ml$/"],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s+\\S+:\\s*(?<currentValue>\\S+)"
+      ]
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Go toolchain ships in the binaries, so release it",
+      "matchDepNames": ["go"],
+      "groupName": "Go toolchain",
+      "semanticCommitType": "fix"
+    },
+    {
+      "description": "Charm libraries move together",
+      "matchDatasources": ["go"],
+      "matchPackageNames": ["github.com/charmbracelet/**"],
+      "groupName": "Charm libraries"
+    },
+    {
+      "description": "CI-only updates never trigger a release",
+      "matchManagers": ["github-actions", "custom.regex"],
+      "groupName": "CI tooling",
+      "semanticCommitType": "ci",
+      "semanticCommitScope": null
+    }
+  ]
+}
