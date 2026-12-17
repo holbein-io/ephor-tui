@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/holbein-io/ephor-tui/compare/v0.1.0...v0.2.0) (2026-12-17)
+
+
+### Features
+
+* add -header flag for extra request headers ([#3](https://github.com/holbein-io/ephor-tui/issues/3)) ([287b67d](https://github.com/holbein-io/ephor-tui/commit/287b67d6f27a599439f8a05a5e8cd00415b8378b))
+
 ## 0.1.0 (2026-12-17)
 
 
