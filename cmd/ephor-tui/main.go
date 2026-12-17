@@ -3,6 +3,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	"net/http"
 	"os"
 	"os/exec"
 	"strings"
@@ -19,6 +20,15 @@ func main() {
 	server := flag.String("server", env("EPHOR_SERVER", "http://localhost:8080"), "Ephor API base URL (env EPHOR_SERVER)")
 	tokenCmd := flag.String("token-cmd", os.Getenv("EPHOR_TOKEN_CMD"),
 		`command printing a bearer token, e.g. "oc whoami -t" (env EPHOR_TOKEN_CMD)`)
+	headers := http.Header{}
+	flag.Func("header", `extra request header "Name: value", repeatable`, func(h string) error {
+		name, value, ok := strings.Cut(h, ":")
+		if !ok || strings.TrimSpace(name) == "" {
+			return fmt.Errorf("want \"Name: value\", got %q", h)
+		}
+		headers.Add(strings.TrimSpace(name), strings.TrimSpace(value))
+		return nil
+	})
 	showVersion := flag.Bool("version", false, "print version and exit")
 	flag.Parse()
 
@@ -34,6 +44,7 @@ func main() {
 	}
 
 	client := api.NewClient(*server, token)
+	client.Header = headers
 	if _, err := tea.NewProgram(ui.New(client, *server), tea.WithAltScreen()).Run(); err != nil {
 		fmt.Fprintln(os.Stderr, "ephor-tui:", err)
 		os.Exit(1)
