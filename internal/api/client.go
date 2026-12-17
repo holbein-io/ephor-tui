@@ -17,6 +17,7 @@ type Client struct {
 	baseURL string
 	token   string
 	http    *http.Client
+	Header  http.Header
 }
 
 func NewClient(server, token string) *Client {
@@ -24,6 +25,7 @@ func NewClient(server, token string) *Client {
 		baseURL: strings.TrimRight(server, "/") + "/api/v1",
 		token:   token,
 		http:    &http.Client{Timeout: 30 * time.Second},
+		Header:  http.Header{},
 	}
 }
 
@@ -130,6 +132,9 @@ func (c *Client) do(ctx context.Context, method, path string, query url.Values, 
 	req, err := http.NewRequestWithContext(ctx, method, u, reqBody)
 	if err != nil {
 		return err
+	}
+	for k, v := range c.Header {
+		req.Header[k] = v
 	}
 	req.Header.Set("Accept", "application/json")
 	if body != nil {

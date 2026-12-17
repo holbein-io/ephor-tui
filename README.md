@@ -35,6 +35,8 @@ A bearer token is sent when one is configured:
 
 On OpenShift this needs the oauth-proxy in front of Ephor to accept bearer tokens (`--openshift-delegate-urls`, with the proxy's service account bound to `system:auth-delegator`).
 
+Extra headers can be added with `-header "Name: value"` (repeatable), e.g. to reach the API directly over a port-forward, where it trusts the `X-Forwarded-User` and `X-Forwarded-Groups` headers normally set by the proxy.
+
 ## Keys
 
 Vim-style movement, `␣` (space) as leader. `?` shows every binding; it is generated from `internal/keymap`, which is also what the UI dispatches through.
