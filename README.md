@@ -12,6 +12,10 @@ A keyboard-only terminal client for [Ephor](https://github.com/holbein-io/ephor)
 
 Scope of this first version: browsing and triage (status, comments, tagging for bulk changes).
 
+## Install
+
+Download an archive for your platform from [Releases](https://github.com/holbein-io/ephor-tui/releases) (`checksums.txt` lists SHA-256 sums), or build from source with `make build`.
+
 ## Run
 
 ```bash
@@ -57,5 +61,5 @@ Status and comments apply to the visual range, else the tagged rows, else the ro
 
 ```bash
 make test
-make fmt vet
+make fmt vet lint
 ```
