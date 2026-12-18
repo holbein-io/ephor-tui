@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/holbein-io/ephor-tui/compare/v0.2.0...v0.2.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* keep command line visible under the detail dialog ([#5](https://github.com/holbein-io/ephor-tui/issues/5)) ([36f3b09](https://github.com/holbein-io/ephor-tui/commit/36f3b09e438dcec371ba4aa8faf9deea253f41a9))
+
 ## [0.2.0](https://github.com/holbein-io/ephor-tui/compare/v0.1.0...v0.2.0) (2026-12-17)
 
 
