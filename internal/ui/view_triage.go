@@ -111,7 +111,7 @@ func (m Model) viewPreps(w, h int) string {
 			dec.Render(fit(m.decisionCell(p), decW)))
 	}
 	if len(m.tri.preps) == 0 {
-		msg := "no findings yet — select them on the findings screen (␣t) and press a"
+		msg := "no findings yet — a picks findings to add"
 		if s := m.tri.selected(); s == nil || s.Status != api.SessionPreparing {
 			msg = "no findings"
 		}

@@ -34,6 +34,7 @@ var (
 	sKeyNum  = lipgloss.NewStyle().Foreground(cWhite)
 	sKeyName = lipgloss.NewStyle().Background(cCyan).Foreground(cBlack)
 	sMsg     = lipgloss.NewStyle()
+	sBanner  = lipgloss.NewStyle().Background(cYellow).Foreground(cBlack)
 	sMsgErr  = lipgloss.NewStyle().Background(lipgloss.Color("#AA0000")).Foreground(cBright).Bold(true)
 
 	sDialog       = lipgloss.NewStyle().Background(cWhite).Foreground(cBlack)

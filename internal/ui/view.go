@@ -67,6 +67,9 @@ func (m Model) viewTopBar() string {
 	}
 	left := fmt.Sprintf(" Ephor  %s  %s", user, m.server)
 	right := m.filters.Summary() + " "
+	if t := m.tri.target(); t != nil {
+		right = fmt.Sprintf("preparing %s (%d)  %s", t.SessionDate, t.PreparationsCount, right)
+	}
 	if m.screen == screenTriage {
 		right = m.sessionSummary() + " "
 	}
@@ -225,6 +228,8 @@ func (m Model) viewFindings(w, h int) string {
 				text = c.cell(v)
 			case tagged:
 				text = "*"
+			case m.tri.inTarget(v.ID):
+				text = "◆"
 			}
 			if c.right {
 				text = fitRight(text, c.width)
@@ -254,6 +259,9 @@ func (m Model) viewFindings(w, h int) string {
 	}
 
 	title := "Findings: " + nsLabel(m.namespace())
+	if t := m.tri.addingTo(); t != nil {
+		title = "Add to session " + t.SessionDate + ": " + nsLabel(m.namespace())
+	}
 	return box(title, titleStyle(m.focus == focusFindings), w, h, body, m.findingsFooter(), sBorder, sPanel)
 }
 
@@ -320,30 +328,46 @@ func (m Model) viewCommandLine() string {
 	if len(m.seq) > 0 {
 		return sMsg.Render(fit(" "+keymap.Display(strings.Join(m.seq, " "))+" …", m.width))
 	}
-	if m.msg != "" {
-		if m.msgErr {
-			hint := "  ␣l log "
-			return sMsgErr.Render(fit(" "+m.msg, m.width-ansi.StringWidth(hint)) + hint)
-		}
-		return sMsg.Render(fit(" "+m.msg, m.width))
+	if m.msg != "" && m.msgErr {
+		hint := "  ␣l log "
+		return sMsgErr.Render(fit(" "+m.msg, m.width-ansi.StringWidth(hint)) + hint)
 	}
-	return strings.Repeat(" ", m.width)
+	t := m.tri.addingTo()
+	if t == nil {
+		if m.msg != "" {
+			return sMsg.Render(fit(" "+m.msg, m.width))
+		}
+		return strings.Repeat(" ", m.width)
+	}
+	hint := fmt.Sprintf(" adding to %s (%d) — t tag  a add  esc done ", t.SessionDate, t.PreparationsCount)
+	if m.msg == "" {
+		return sBanner.Render(fit(hint, m.width))
+	}
+	return sMsg.Render(fit(" "+m.msg, m.width-ansi.StringWidth(hint))) + sBanner.Render(hint)
 }
 
 var keyBar = [][2]string{
 	{"␣", "Leader"}, {"⏎", "Open"}, {"s", "Status"}, {"c", "Comment"}, {"t", "Tag"},
-	{"V", "Visual"}, {"/", "Find"}, {":", "Cmd"}, {"?", "Help"}, {"q", "Quit"},
+	{"a", "Add"}, {"/", "Find"}, {":", "Cmd"}, {"?", "Help"}, {"q", "Quit"},
+}
+
+var addKeyBar = [][2]string{
+	{"␣", "Leader"}, {"⏎", "Open"}, {"t", "Tag"}, {"V", "Visual"}, {"*", "TagAll"}, {"u", "Untag"},
+	{"a", "Add"}, {"/", "Find"}, {":", "Cmd"}, {"?", "Help"}, {"esc", "Session"},
 }
 
 var triageKeyBar = [][2]string{
-	{"␣", "Leader"}, {"⏎", "Decide"}, {"p", "Flag"}, {"c", "Note"}, {"dd", "Remove"},
+	{"␣", "Leader"}, {"⏎", "Decide"}, {"a", "Add"}, {"p", "Flag"}, {"c", "Note"}, {"dd", "Remove"},
 	{"␣t", "Findings"}, {":", "Cmd"}, {"?", "Help"}, {"q", "Quit"},
 }
 
 func (m Model) viewKeyBar() string {
 	keyBar := keyBar
-	if m.screen == screenTriage {
+	switch {
+	case m.screen == screenTriage:
 		keyBar = triageKeyBar
+	case m.tri.adding != 0:
+		keyBar = addKeyBar
 	}
 	slot := m.width / len(keyBar)
 	var b strings.Builder
@@ -392,6 +416,8 @@ func (m Model) viewStatusPicker() string {
 	return dialog(fmt.Sprintf("Set status (%d)", n), 28, len(body)+4, body, " ⏎ apply  esc cancel")
 }
 
+var triageActions = []keymap.Action{keymap.TriageScreen, keymap.PrepAdd, keymap.PrepFlag, keymap.PrepRemove}
+
 func (m Model) viewHelp() string {
 	w := min(m.width-4, 72)
 	h := m.height - 3
@@ -407,8 +433,15 @@ func (m Model) viewHelp() string {
 		lines = append(lines, sDialogKey.Render(" "+fit(k, 18))+sDialog.Render(fit(d, inner-19)))
 	}
 
+	section("Triage")
+	for _, r := range TriageHelp {
+		row(r[0], r[1])
+	}
 	section("Keys")
 	for _, b := range keymap.Bindings {
+		if slices.Contains(triageActions, b.Action) {
+			continue
+		}
 		var ks []string
 		for _, k := range b.Keys {
 			ks = append(ks, keymap.Display(k))

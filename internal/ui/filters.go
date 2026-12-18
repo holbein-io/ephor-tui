@@ -113,12 +113,21 @@ var CommandHelp = [][2]string{
 	{":ns name", "jump to namespace"},
 	{":mark triaged", "set status of selection"},
 	{":comment text", "comment on selection"},
-	{":new [2026-12-24]", "new triage session (default today)"},
-	{":start", "start the selected session"},
-	{":complete[!]", "complete it (! with findings undecided)"},
-	{":cancel", "cancel the selected session"},
 	{":log", "messages and errors of this run, with details"},
 	{":refresh  :help  :q", ""},
+}
+
+var TriageHelp = [][2]string{
+	{"␣t", "switch findings / triage sessions"},
+	{":new [2026-12-24]", "new session (default today), then pick findings"},
+	{"a", "on a preparing session: pick findings for it"},
+	{"t  V  *  then a", "tag findings and add them to the session"},
+	{"esc", "back to the session when done adding"},
+	{"p  c  d d", "flag, note, remove a prepared finding"},
+	{":start", "start deciding the selected session"},
+	{"⏎  then r a f", "decide: remediate, accept risk, false positive"},
+	{":complete[!]", "close it (! with findings undecided)"},
+	{":cancel", "cancel the selected session"},
 }
 
 func ParseCommand(line string, f Filters) (Command, error) {
