@@ -105,7 +105,7 @@ var Bindings = []Binding{
 	{[]string{"u"}, Untag, "untag all"},
 
 	{[]string{"space t"}, TriageScreen, "triage sessions"},
-	{[]string{"a"}, PrepAdd, "add to session in preparation"},
+	{[]string{"a"}, PrepAdd, "add to triage session"},
 	{[]string{"p"}, PrepFlag, "cycle prep priority flag"},
 	{[]string{"d d"}, PrepRemove, "remove from session"},
 

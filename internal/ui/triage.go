@@ -31,6 +31,10 @@ type triageState struct {
 	// move the card on once the decision is reloaded
 	advance bool
 	draft   *decisionDraft
+
+	adding     int64
+	members    map[int64]bool
+	membersFor int64
 }
 
 type decisionDraft struct {
@@ -57,7 +61,13 @@ type triageActionMsg struct {
 	err      error
 	findings bool
 	advance  bool
-	selectID int64
+	created  int64
+}
+
+type membersMsg struct {
+	session int64
+	ids     map[int64]bool
+	err     error
 }
 
 func (t triageState) selected() *api.Session {
@@ -67,7 +77,12 @@ func (t triageState) selected() *api.Session {
 	return &t.sessions[t.sCursor]
 }
 
-func (t triageState) prepTarget() *api.Session {
+func (t triageState) target() *api.Session {
+	for i := range t.sessions {
+		if t.sessions[i].ID == t.adding && t.sessions[i].Status == api.SessionPreparing {
+			return &t.sessions[i]
+		}
+	}
 	if s := t.selected(); s != nil && s.Status == api.SessionPreparing {
 		return s
 	}
@@ -77,6 +92,18 @@ func (t triageState) prepTarget() *api.Session {
 		}
 	}
 	return nil
+}
+
+func (t triageState) addingTo() *api.Session {
+	if t.adding == 0 {
+		return nil
+	}
+	return t.target()
+}
+
+func (t triageState) inTarget(id int64) bool {
+	s := t.target()
+	return s != nil && t.membersFor == s.ID && t.members[id]
 }
 
 func (t triageState) currentPrep() *api.Preparation {
@@ -132,6 +159,43 @@ func (m Model) loadTriageItems(id int64) tea.Cmd {
 	}
 }
 
+func (m Model) loadMembers() tea.Cmd {
+	s := m.tri.target()
+	if s == nil {
+		return nil
+	}
+	c, id := m.client, s.ID
+	return func() tea.Msg {
+		preps, err := c.Preparations(context.Background(), id)
+		ids := map[int64]bool{}
+		for _, p := range preps {
+			ids[p.VulnerabilityID] = true
+		}
+		return membersMsg{session: id, ids: ids, err: err}
+	}
+}
+
+func (m Model) onMembers(msg membersMsg) (tea.Model, tea.Cmd) {
+	if msg.err != nil {
+		m.flash(msg.err)
+		return m, nil
+	}
+	m.tri.members, m.tri.membersFor = msg.ids, msg.session
+	return m, nil
+}
+
+func (m *Model) startAdding(id int64) tea.Cmd {
+	m.tri.adding = id
+	m.screen, m.focus = screenFindings, focusFindings
+	return m.loadMembers()
+}
+
+func (m *Model) stopAdding() tea.Cmd {
+	m.tri.selID, m.tri.adding = m.tri.adding, 0
+	m.screen, m.focus = screenTriage, focusFindings
+	return m.loadSessions()
+}
+
 func (m Model) triageCall(text string, findings, advance bool, call func(context.Context, *api.Client) error) tea.Cmd {
 	c := m.client
 	return func() tea.Msg {
@@ -149,7 +213,7 @@ func (m Model) createSession(date string) tea.Cmd {
 		if err != nil {
 			return triageActionMsg{err: err}
 		}
-		return triageActionMsg{text: "session " + s.SessionDate + " created", selectID: s.ID}
+		return triageActionMsg{text: "session " + s.SessionDate + " created", created: s.ID}
 	}
 }
 
@@ -204,7 +268,7 @@ func (m Model) onSessions(msg sessionsMsg) (tea.Model, tea.Cmd) {
 		}
 	}
 	m.clampAll()
-	return m, m.syncTriageItems(true)
+	return m, tea.Batch(m.syncTriageItems(true), m.loadMembers())
 }
 
 func (m *Model) syncTriageItems(force bool) tea.Cmd {
@@ -270,8 +334,9 @@ func (m Model) onTriageAction(msg triageActionMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	m.say(msg.text)
-	if msg.selectID != 0 {
-		m.tri.selID = msg.selectID
+	if msg.created != 0 {
+		m.tri.selID, m.tri.adding = msg.created, msg.created
+		m.screen, m.focus = screenFindings, focusFindings
 	}
 	m.tri.advance = msg.advance
 	cmds := []tea.Cmd{m.loadSessions()}
@@ -292,6 +357,18 @@ func (m *Model) openCard() tea.Cmd {
 }
 
 func (m Model) updateTriage(a keymap.Action) (tea.Model, tea.Cmd) {
+	s, p := m.tri.selected(), m.tri.currentPrep()
+	if a == keymap.PrepAdd {
+		switch {
+		case s == nil:
+			m.flash(fmt.Errorf("no session — :new creates one"))
+		case s.Status != api.SessionPreparing:
+			m.flash(fmt.Errorf("findings can only be added while the session is preparing"))
+		default:
+			return m, m.startAdding(s.ID)
+		}
+		return m, nil
+	}
 	if m.focus == focusNs {
 		prev := m.tri.sCursor
 		switch a {
@@ -313,7 +390,6 @@ func (m Model) updateTriage(a keymap.Action) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 
-	s, p := m.tri.selected(), m.tri.currentPrep()
 	switch a {
 	case keymap.Down:
 		m.tri.pCursor++
@@ -380,7 +456,7 @@ func nextFlag(f string) string {
 }
 
 func (m Model) addToSession() (tea.Model, tea.Cmd) {
-	s := m.tri.prepTarget()
+	s := m.tri.target()
 	if s == nil {
 		m.flash(fmt.Errorf("no session in preparation — :new creates one"))
 		return m, nil
@@ -503,7 +579,6 @@ var decisionKeys = map[string]string{
 
 func (m Model) sessionCommand(c Command) (tea.Model, tea.Cmd) {
 	if c.Name == cmdNewSession {
-		m.screen, m.focus = screenTriage, focusNs
 		return m, m.createSession(c.Arg)
 	}
 	s := m.tri.selected()
@@ -519,7 +594,7 @@ func (m Model) sessionCommand(c Command) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		if s.PreparationsCount == 0 {
-			m.flash(fmt.Errorf("session has no findings — add some with a on the findings screen"))
+			m.flash(fmt.Errorf("session has no findings — a picks findings to add"))
 			return m, nil
 		}
 		target = api.SessionActive

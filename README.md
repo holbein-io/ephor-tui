@@ -64,8 +64,8 @@ Status and comments apply to the visual range, else the tagged rows, else the ro
 
 `␣t` switches between findings and triage sessions.
 
-1. `:new` creates a session (today, or `:new 2026-12-24`); you are its lead.
-2. On the findings screen, `a` adds the selection to the session being prepared. On the session, `p` cycles the priority flag, `c` edits the prep note and `dd` removes a finding.
+1. `:new` creates a session (today, or `:new 2026-12-24`); you are its lead. It opens the findings screen to pick findings for it.
+2. Filter and tag as usual, `a` adds the selection; repeat as often as needed. `◆` marks findings already in the session, `esc` goes back to it. `a` on a preparing session picks more findings later. On the session, `p` cycles the priority flag, `c` edits the prep note and `dd` removes a finding.
 3. `:start` opens the session for decisions. `⏎` shows a card per undecided finding: `r` needs remediation (assignee, target date, priority, note), `a` accepted risk, `f` false positive, `h` `l` previous / next. The next card opens after each decision.
 4. `:complete` closes the session; `:complete!` also when findings are left undecided. `:cancel` drops it.
 

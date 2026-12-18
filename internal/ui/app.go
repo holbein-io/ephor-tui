@@ -318,6 +318,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case triageActionMsg:
 		return m.onTriageAction(msg)
 
+	case membersMsg:
+		return m.onMembers(msg)
+
 	case nsSettledMsg:
 		if msg.gen != m.nsGen {
 			return m, nil
@@ -420,6 +423,9 @@ func (m Model) dispatch(a keymap.Action, key string) (tea.Model, tea.Cmd) {
 			m.visual = false
 			return m, nil
 		}
+		if m.tri.adding != 0 {
+			return m, m.stopAdding()
+		}
 		if key == "q" {
 			return m, tea.Quit
 		}
@@ -434,9 +440,12 @@ func (m Model) dispatch(a keymap.Action, key string) (tea.Model, tea.Cmd) {
 		m.openLog()
 		return m, nil
 	case keymap.TriageScreen:
+		if m.tri.adding != 0 {
+			return m, m.stopAdding()
+		}
 		if m.screen == screenTriage {
 			m.screen = screenFindings
-			return m, nil
+			return m, m.loadMembers()
 		}
 		m.screen, m.focus = screenTriage, focusNs
 		return m, m.loadSessions()
