@@ -42,6 +42,11 @@ const (
 	SortEpss     Action = "sort.epss"
 	SortLastSeen Action = "sort.last_seen"
 
+	TriageScreen Action = "triage.screen"
+	PrepAdd      Action = "triage.prep_add"
+	PrepRemove   Action = "triage.prep_remove"
+	PrepFlag     Action = "triage.prep_flag"
+
 	YankCve Action = "yank.cve"
 	YankPkg Action = "yank.package"
 	Refresh Action = "app.refresh"
@@ -97,6 +102,11 @@ var Bindings = []Binding{
 	{[]string{"V"}, Visual, "visual tag range"},
 	{[]string{"*"}, TagAll, "tag all loaded"},
 	{[]string{"u"}, Untag, "untag all"},
+
+	{[]string{"space t"}, TriageScreen, "triage sessions"},
+	{[]string{"a"}, PrepAdd, "add to session in preparation"},
+	{[]string{"p"}, PrepFlag, "cycle prep priority flag"},
+	{[]string{"d d"}, PrepRemove, "remove from session"},
 
 	{[]string{"space f k"}, ToggleKev, "KEV only"},
 	{[]string{"space f d"}, ToggleDeployed, "running only"},

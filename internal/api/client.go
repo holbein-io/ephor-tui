@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -168,13 +169,11 @@ func errorFrom(resp *http.Response) error {
 	b, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
 	var payload struct {
 		Message string `json:"message"`
+		Detail  string `json:"detail"`
 		Error   string `json:"error"`
 	}
 	if json.Unmarshal(b, &payload) == nil {
-		e.Message = payload.Message
-		if e.Message == "" {
-			e.Message = payload.Error
-		}
+		e.Message = cmp.Or(payload.Message, payload.Detail, payload.Error)
 	} else if strings.Contains(strings.ToLower(string(b)), "<html") {
 		e.Message = "HTML response (login page? check the token)"
 	}
