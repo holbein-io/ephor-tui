@@ -67,7 +67,6 @@ func (t triageState) selected() *api.Session {
 	return &t.sessions[t.sCursor]
 }
 
-// the selected session if it is being prepared, else the newest one that is
 func (t triageState) prepTarget() *api.Session {
 	if s := t.selected(); s != nil && s.Status == api.SessionPreparing {
 		return s
