@@ -10,7 +10,7 @@ A keyboard-only terminal client for [Ephor](https://github.com/holbein-io/ephor)
 │prod-payments    3  12  40  ││  P1   CVE-2023-44487  golang.org/x/net  HIGH  0.94  ●    5 triaged   │
 ```
 
-Scope of this first version: browsing and triage (status, comments, tagging for bulk changes).
+Scope: browsing, quick triage (status, comments, tagging for bulk changes) and triage sessions (prepare, then decide finding by finding). Bulk plans and the triage report stay in the dashboard.
 
 ## Install
 
@@ -55,9 +55,19 @@ Vim-style movement, `␣` (space) as leader. `?` shows every binding; it is gene
 | `␣o…` | order: `p` priority, `s` severity, `e` EPSS, `l` last seen |
 | `␣y…` | yank (OSC 52, works over SSH): `c` CVE, `p` package |
 | `:` | command line, e.g. `:sev crit,high`, `:status all`, `:epss 0.1`, `:ns prod`, `:mark fp` |
+| `␣l` `:log` | messages of this run; `⏎` shows details, for API errors the request, trace id and response |
 | `q` | quit |
 
 Status and comments apply to the visual range, else the tagged rows, else the row under the cursor.
+
+### Triage sessions
+
+`␣t` switches between findings and triage sessions.
+
+1. `:new` creates a session (today, or `:new 2026-12-24`); you are its lead.
+2. On the findings screen, `a` adds the selection to the session being prepared. On the session, `p` cycles the priority flag, `c` edits the prep note and `dd` removes a finding.
+3. `:start` opens the session for decisions. `⏎` shows a card per undecided finding: `r` needs remediation (assignee, target date, priority, note), `a` accepted risk, `f` false positive, `h` `l` previous / next. The next card opens after each decision.
+4. `:complete` closes the session; `:complete!` also when findings are left undecided. `:cancel` drops it.
 
 ## Development
 

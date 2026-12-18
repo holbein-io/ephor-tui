@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -22,9 +23,16 @@ func (m Model) View() string {
 	fW := m.width - nsW
 	panelH := m.height - 3
 
-	panels := lipgloss.JoinHorizontal(lipgloss.Top,
-		m.viewNamespaces(nsW, panelH),
-		m.viewFindings(fW, panelH))
+	var panels string
+	if m.screen == screenTriage {
+		panels = lipgloss.JoinHorizontal(lipgloss.Top,
+			m.viewSessions(nsW, panelH),
+			m.viewPreps(fW, panelH))
+	} else {
+		panels = lipgloss.JoinHorizontal(lipgloss.Top,
+			m.viewNamespaces(nsW, panelH),
+			m.viewFindings(fW, panelH))
+	}
 
 	screen := strings.Join([]string{m.viewTopBar(), panels, m.viewCommandLine(), m.viewKeyBar()}, "\n")
 
@@ -38,6 +46,12 @@ func (m Model) View() string {
 			screen = overlay(screen, m.viewDetail(), m.width, m.height)
 		}
 		screen = overlay(screen, m.viewStatusPicker(), m.width, m.height)
+	case overlayDecision:
+		screen = overlay(screen, m.viewCard(), m.width, m.height)
+	case overlayLog:
+		screen = overlay(screen, m.viewLog(), m.width, m.height)
+	case overlayLogEntry:
+		screen = overlay(screen, m.viewLogEntry(), m.width, m.height)
 	}
 
 	if len(m.seq) > 0 {
@@ -53,6 +67,9 @@ func (m Model) viewTopBar() string {
 	}
 	left := fmt.Sprintf(" Ephor  %s  %s", user, m.server)
 	right := m.filters.Summary() + " "
+	if m.screen == screenTriage {
+		right = m.sessionSummary() + " "
+	}
 	gap := m.width - ansi.StringWidth(left) - ansi.StringWidth(right)
 	if gap < 1 {
 		return sTopBar.Render(fit(left+"  "+right, m.width))
@@ -305,7 +322,8 @@ func (m Model) viewCommandLine() string {
 	}
 	if m.msg != "" {
 		if m.msgErr {
-			return sMsgErr.Render(fit(" "+m.msg, m.width))
+			hint := "  ␣l log "
+			return sMsgErr.Render(fit(" "+m.msg, m.width-ansi.StringWidth(hint)) + hint)
 		}
 		return sMsg.Render(fit(" "+m.msg, m.width))
 	}
@@ -317,7 +335,16 @@ var keyBar = [][2]string{
 	{"V", "Visual"}, {"/", "Find"}, {":", "Cmd"}, {"?", "Help"}, {"q", "Quit"},
 }
 
+var triageKeyBar = [][2]string{
+	{"␣", "Leader"}, {"⏎", "Decide"}, {"p", "Flag"}, {"c", "Note"}, {"dd", "Remove"},
+	{"␣t", "Findings"}, {":", "Cmd"}, {"?", "Help"}, {"q", "Quit"},
+}
+
 func (m Model) viewKeyBar() string {
+	keyBar := keyBar
+	if m.screen == screenTriage {
+		keyBar = triageKeyBar
+	}
 	slot := m.width / len(keyBar)
 	var b strings.Builder
 	for i, k := range keyBar {
@@ -403,12 +430,16 @@ func (m Model) viewHelp() string {
 }
 
 func (m Model) viewDetail() string {
+	return m.detailDialog("", nil, " j/k scroll  s status  c comment  ␣yc yank  esc close")
+}
+
+func (m Model) detailDialog(titlePrefix string, head []string, footer string) string {
 	w := min(m.width-4, 110)
 	h := m.height - 3
 	inner := w - 2
 	d := m.detail
 
-	var lines []string
+	lines := slices.Clone(head)
 	add := func(s string) { lines = append(lines, s) }
 	field := func(k, v string) {
 		if v == "" {
@@ -422,7 +453,7 @@ func (m Model) viewDetail() string {
 		}
 	}
 
-	title := "Finding"
+	title := titlePrefix + "Finding"
 	switch {
 	case d.err != nil && d.vuln == nil:
 		add(sDialog.Render(" " + d.err.Error()))
@@ -430,7 +461,7 @@ func (m Model) viewDetail() string {
 		add(sDialog.Render(" loading…"))
 	default:
 		v := d.vuln
-		title = v.CveID
+		title = titlePrefix + v.CveID
 		field("Package", v.PackageName+" "+v.PackageVersion)
 		field("Fixed in", v.FixedVersion)
 		field("Severity", v.Severity+cvss(v.CvssV3Score))
@@ -465,7 +496,7 @@ func (m Model) viewDetail() string {
 	bodyH := h - 4
 	scroll := clamp(d.scroll, 0, max(0, len(lines)-bodyH))
 	end := min(len(lines), scroll+bodyH)
-	return dialog(title, w, h, lines[scroll:end], " j/k scroll  s status  c comment  ␣yc yank  esc close")
+	return dialog(title, w, h, lines[scroll:end], footer)
 }
 
 func cvss(s *float64) string {

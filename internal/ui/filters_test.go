@@ -52,10 +52,18 @@ func TestParseActionCommands(t *testing.T) {
 	if cmd.Name != cmdComment || cmd.Arg != "mitigated by netpol" {
 		t.Errorf("comment: %+v", cmd)
 	}
+	cmd, _ = ParseCommand(":new 2026-12-24", DefaultFilters())
+	if cmd.Name != cmdNewSession || cmd.Arg != "2026-12-24" {
+		t.Errorf("new: %+v", cmd)
+	}
+	cmd, _ = ParseCommand(":complete!", DefaultFilters())
+	if cmd.Name != cmdCompleteSession || cmd.Arg != "!" {
+		t.Errorf("complete!: %+v", cmd)
+	}
 }
 
 func TestParseErrors(t *testing.T) {
-	for _, line := range []string{":", ":sev x", ":epss 2", ":sort nope", ":mark", ":bogus"} {
+	for _, line := range []string{":", ":sev x", ":epss 2", ":sort nope", ":mark", ":new 24.12.2026", ":bogus"} {
 		if _, err := ParseCommand(line, DefaultFilters()); err == nil {
 			t.Errorf("%q: expected error", line)
 		}

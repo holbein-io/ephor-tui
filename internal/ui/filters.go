@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"ephor-tui/internal/api"
 )
@@ -77,6 +78,12 @@ const (
 	cmdComment = "comment"
 	cmdRefresh = "refresh"
 	cmdHelp    = "help"
+	cmdLog     = "log"
+
+	cmdNewSession      = "session.new"
+	cmdStartSession    = "session.start"
+	cmdCompleteSession = "session.complete"
+	cmdCancelSession   = "session.cancel"
 )
 
 var severityAliases = map[string]string{
@@ -106,6 +113,11 @@ var CommandHelp = [][2]string{
 	{":ns name", "jump to namespace"},
 	{":mark triaged", "set status of selection"},
 	{":comment text", "comment on selection"},
+	{":new [2026-12-24]", "new triage session (default today)"},
+	{":start", "start the selected session"},
+	{":complete[!]", "complete it (! with findings undecided)"},
+	{":cancel", "cancel the selected session"},
+	{":log", "messages and errors of this run, with details"},
 	{":refresh  :help  :q", ""},
 }
 
@@ -125,6 +137,8 @@ func ParseCommand(line string, f Filters) (Command, error) {
 		return Command{Name: cmdRefresh}, nil
 	case "help", "h":
 		return Command{Name: cmdHelp}, nil
+	case "log", "messages", "mes":
+		return Command{Name: cmdLog}, nil
 	case "sev", "severity":
 		f.Severity = nil
 		for _, a := range splitList(args) {
@@ -195,6 +209,21 @@ func ParseCommand(line string, f Filters) (Command, error) {
 			return Command{}, fmt.Errorf("unknown status %q", args[0])
 		}
 		return Command{Name: cmdMark, Arg: s}, nil
+	case "new":
+		date := time.Now().Format(time.DateOnly)
+		if rest != "" {
+			if _, err := time.Parse(time.DateOnly, rest); err != nil {
+				return Command{}, fmt.Errorf("usage: :new [YYYY-MM-DD]")
+			}
+			date = rest
+		}
+		return Command{Name: cmdNewSession, Arg: date}, nil
+	case "start":
+		return Command{Name: cmdStartSession}, nil
+	case "complete", "complete!":
+		return Command{Name: cmdCompleteSession, Arg: strings.TrimPrefix(name, "complete")}, nil
+	case "cancel":
+		return Command{Name: cmdCancelSession}, nil
 	case "comment", "c":
 		if rest == "" {
 			return Command{}, fmt.Errorf("usage: :comment text")

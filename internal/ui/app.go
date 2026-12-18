@@ -36,6 +36,16 @@ const (
 	overlayHelp
 	overlayDetail
 	overlayStatus
+	overlayDecision
+	overlayLog
+	overlayLogEntry
+)
+
+type screenKind int
+
+const (
+	screenFindings screenKind = iota
+	screenTriage
 )
 
 type inputKind int
@@ -45,6 +55,11 @@ const (
 	inputCommand
 	inputFind
 	inputComment
+	inputPrepNote
+	inputAssignee
+	inputDue
+	inputPriority
+	inputDecisionNote
 )
 
 const allNamespaces = ""
@@ -56,6 +71,7 @@ type Model struct {
 
 	width, height int
 	focus         focus
+	screen        screenKind
 
 	namespaces []api.NamespacePriority
 	nsCursor   int
@@ -75,10 +91,14 @@ type Model struct {
 	visual    bool
 	visualPin int
 
+	tri triageState
+	log logState
+
 	seq []string
 
 	overlay      overlayKind
 	helpScroll   int
+	helpReturn   overlayKind
 	detail       *detailState
 	statusCursor int
 
@@ -137,7 +157,7 @@ type nsSettledMsg struct{ gen int }
 
 func (m Model) Init() tea.Cmd {
 	// value receiver can't bump reqID, so New starts at 1
-	return tea.Batch(m.loadMe(), m.loadNamespaces(), m.fetchFindings(1))
+	return tea.Batch(m.loadMe(), m.loadNamespaces(), m.fetchFindings(1), m.loadSessions())
 }
 
 func (m Model) loadMe() tea.Cmd {
@@ -289,6 +309,15 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, tea.Batch(cmds...)
 
+	case sessionsMsg:
+		return m.onSessions(msg)
+
+	case triageItemsMsg:
+		return m.onTriageItems(msg)
+
+	case triageActionMsg:
+		return m.onTriageAction(msg)
+
 	case nsSettledMsg:
 		if msg.gen != m.nsGen {
 			return m, nil
@@ -338,6 +367,11 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			}
 		}
 	}
+	if m.overlay == overlayDecision && len(m.seq) == 0 {
+		if status, ok := decisionKeys[key]; ok {
+			return m.startDecision(status)
+		}
+	}
 	m.seq = append(m.seq, key)
 	action, match := keymap.Lookup(m.seq)
 	switch match {
@@ -368,6 +402,14 @@ func (m Model) dispatch(a keymap.Action, key string) (tea.Model, tea.Cmd) {
 		if mm, cmd, ok := m.updateDetail(a, key); ok {
 			return mm, cmd
 		}
+	case overlayLog:
+		return m.updateLog(a)
+	case overlayLogEntry:
+		return m.updateLogEntry(a)
+	case overlayDecision:
+		if mm, cmd, ok := m.updateCard(a, key); ok {
+			return mm, cmd
+		}
 	}
 
 	switch a {
@@ -384,10 +426,20 @@ func (m Model) dispatch(a keymap.Action, key string) (tea.Model, tea.Cmd) {
 		m.msg = ""
 		return m, nil
 	case keymap.Help:
-		m.overlay, m.helpScroll = overlayHelp, 0
+		m.openHelp()
 		return m, nil
 	case keymap.Refresh:
-		return m, tea.Batch(m.reload(), m.loadNamespaces())
+		return m, tea.Batch(m.reload(), m.loadNamespaces(), m.loadSessions())
+	case keymap.Log:
+		m.openLog()
+		return m, nil
+	case keymap.TriageScreen:
+		if m.screen == screenTriage {
+			m.screen = screenFindings
+			return m, nil
+		}
+		m.screen, m.focus = screenTriage, focusNs
+		return m, m.loadSessions()
 	case keymap.CommandLine:
 		return m, m.startInput(inputCommand, ":", "")
 	case keymap.Search:
@@ -408,6 +460,10 @@ func (m Model) dispatch(a keymap.Action, key string) (tea.Model, tea.Cmd) {
 	case keymap.SwapFocus:
 		m.focus = 1 - m.focus
 		return m, nil
+	}
+
+	if m.screen == screenTriage {
+		return m.updateTriage(a)
 	}
 
 	if f, ok := filterToggle(a, m.filters); ok {
@@ -612,6 +668,8 @@ func (m Model) updateFindings(a keymap.Action) (tea.Model, tea.Cmd) {
 		if len(m.selection()) > 0 {
 			return m, m.startInput(inputComment, "comment: ", "")
 		}
+	case keymap.PrepAdd:
+		return m.addToSession()
 	case keymap.YankCve:
 		if c := m.current(); c != nil {
 			return m, yank(c.CveID)
@@ -742,14 +800,18 @@ func (m Model) updateHelp(a keymap.Action, key string) (tea.Model, tea.Cmd) {
 	case keymap.HalfPageUp:
 		m.helpScroll = max(0, m.helpScroll-m.height/4)
 	case keymap.Back, keymap.Help:
-		m.overlay = overlayNone
-		if m.detail != nil {
-			m.overlay = overlayDetail
-		}
+		m.overlay = m.helpReturn
 	case keymap.Quit:
 		return m, tea.Quit
 	}
 	return m, nil
+}
+
+func (m *Model) openHelp() {
+	if m.overlay != overlayHelp {
+		m.helpReturn = m.overlay
+	}
+	m.overlay, m.helpScroll = overlayHelp, 0
 }
 
 func (m *Model) startInput(kind inputKind, prompt, value string) tea.Cmd {
@@ -766,6 +828,7 @@ func (m Model) updateInput(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case tea.KeyEsc:
 		m.inputKind = inputNone
 		m.input.Blur()
+		m.tri.draft = nil
 		return m, nil
 	case tea.KeyEnter:
 		kind, value := m.inputKind, m.input.Value()
@@ -802,6 +865,17 @@ func (m Model) submitInput(kind inputKind, value string) (tea.Model, tea.Cmd) {
 		}
 		m.visual = false
 		return m, m.addComment(ids, value)
+	case inputAssignee, inputDue, inputPriority, inputDecisionNote:
+		return m.submitDecisionInput(kind, value)
+	case inputPrepNote:
+		p := m.tri.currentPrep()
+		if p == nil || strings.TrimSpace(value) == "" {
+			return m, nil
+		}
+		id := p.ID
+		return m, m.triageCall(p.CveID+" prep note saved", false, false, func(ctx context.Context, c *api.Client) error {
+			return c.UpdatePreparation(ctx, id, value, "")
+		})
 	case inputCommand:
 		if strings.TrimSpace(value) == "" {
 			return m, nil
@@ -825,7 +899,10 @@ func (m Model) runCommand(c Command) (tea.Model, tea.Cmd) {
 	case cmdRefresh:
 		return m, tea.Batch(m.reload(), m.loadNamespaces())
 	case cmdHelp:
-		m.overlay, m.helpScroll = overlayHelp, 0
+		m.openHelp()
+		return m, nil
+	case cmdLog:
+		m.openLog()
 		return m, nil
 	case cmdNs:
 		return m, m.jumpToNamespace(c.Arg)
@@ -836,6 +913,8 @@ func (m Model) runCommand(c Command) (tea.Model, tea.Cmd) {
 		}
 		m.visual = false
 		return m, m.setStatus(ids, c.Arg)
+	case cmdNewSession, cmdStartSession, cmdCompleteSession, cmdCancelSession:
+		return m.sessionCommand(c)
 	case cmdComment:
 		ids := m.selection()
 		if m.detail != nil {
@@ -847,8 +926,15 @@ func (m Model) runCommand(c Command) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m *Model) flash(err error) { m.msg, m.msgErr = err.Error(), true }
-func (m *Model) say(s string)    { m.msg, m.msgErr = s, false }
+func (m *Model) flash(err error) {
+	m.msg, m.msgErr = err.Error(), true
+	m.record(m.msg, err)
+}
+
+func (m *Model) say(s string) {
+	m.msg, m.msgErr = s, false
+	m.record(s, nil)
+}
 
 func (m Model) bodyHeight() int {
 	return max(1, m.height-3-2-1-2)
@@ -860,6 +946,10 @@ func (m *Model) clampAll() {
 	m.nsOffset = scrollInto(m.nsOffset, m.nsCursor, h)
 	m.fCursor = clamp(m.fCursor, 0, max(0, len(m.findings)-1))
 	m.fOffset = scrollInto(m.fOffset, m.fCursor, h)
+	m.tri.sCursor = clamp(m.tri.sCursor, 0, max(0, len(m.tri.sessions)-1))
+	m.tri.sOffset = scrollInto(m.tri.sOffset, m.tri.sCursor, h)
+	m.tri.pCursor = clamp(m.tri.pCursor, 0, max(0, len(m.tri.preps)-1))
+	m.tri.pOffset = scrollInto(m.tri.pOffset, m.tri.pCursor, h)
 }
 
 func clamp(v, lo, hi int) int { return max(lo, min(v, hi)) }
