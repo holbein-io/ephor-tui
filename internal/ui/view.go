@@ -367,7 +367,7 @@ func (m Model) viewStatusPicker() string {
 
 func (m Model) viewHelp() string {
 	w := min(m.width-4, 72)
-	h := m.height - 2
+	h := m.height - 3
 	inner := w - 2
 	var lines []string
 	section := func(t string) {
@@ -404,7 +404,7 @@ func (m Model) viewHelp() string {
 
 func (m Model) viewDetail() string {
 	w := min(m.width-4, 110)
-	h := m.height - 2
+	h := m.height - 3
 	inner := w - 2
 	d := m.detail
 
