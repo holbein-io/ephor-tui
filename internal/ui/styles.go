@@ -42,6 +42,7 @@ var (
 	sDialogSel    = lipgloss.NewStyle().Background(cCyan).Foreground(cBlack)
 	sDialogKey    = lipgloss.NewStyle().Background(cWhite).Foreground(cBlue)
 	sDialogDim    = lipgloss.NewStyle().Background(cWhite).Foreground(cDarkGray)
+	sDialogErr    = lipgloss.NewStyle().Background(cWhite).Foreground(lipgloss.Color("#AA0000"))
 )
 
 var tierColor = map[string]lipgloss.TerminalColor{

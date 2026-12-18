@@ -50,6 +50,7 @@ const (
 	YankCve Action = "yank.cve"
 	YankPkg Action = "yank.package"
 	Refresh Action = "app.refresh"
+	Log     Action = "app.log"
 	Help    Action = "app.help"
 	Quit    Action = "app.quit"
 	ForceQ  Action = "app.force_quit"
@@ -122,6 +123,7 @@ var Bindings = []Binding{
 	{[]string{"space y c"}, YankCve, "CVE id"},
 	{[]string{"space y p"}, YankPkg, "package@version"},
 	{[]string{"space r"}, Refresh, "refresh"},
+	{[]string{"space l"}, Log, "message log"},
 	{[]string{"space ?", "?"}, Help, "help"},
 	{[]string{"space q"}, Quit, "quit"},
 	{[]string{"ctrl+c"}, ForceQ, "quit"},

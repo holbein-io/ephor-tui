@@ -78,6 +78,7 @@ const (
 	cmdComment = "comment"
 	cmdRefresh = "refresh"
 	cmdHelp    = "help"
+	cmdLog     = "log"
 
 	cmdNewSession      = "session.new"
 	cmdStartSession    = "session.start"
@@ -116,6 +117,7 @@ var CommandHelp = [][2]string{
 	{":start", "start the selected session"},
 	{":complete[!]", "complete it (! with findings undecided)"},
 	{":cancel", "cancel the selected session"},
+	{":log", "messages and errors of this run, with details"},
 	{":refresh  :help  :q", ""},
 }
 
@@ -135,6 +137,8 @@ func ParseCommand(line string, f Filters) (Command, error) {
 		return Command{Name: cmdRefresh}, nil
 	case "help", "h":
 		return Command{Name: cmdHelp}, nil
+	case "log", "messages", "mes":
+		return Command{Name: cmdLog}, nil
 	case "sev", "severity":
 		f.Severity = nil
 		for _, a := range splitList(args) {

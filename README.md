@@ -55,6 +55,7 @@ Vim-style movement, `␣` (space) as leader. `?` shows every binding; it is gene
 | `␣o…` | order: `p` priority, `s` severity, `e` EPSS, `l` last seen |
 | `␣y…` | yank (OSC 52, works over SSH): `c` CVE, `p` package |
 | `:` | command line, e.g. `:sev crit,high`, `:status all`, `:epss 0.1`, `:ns prod`, `:mark fp` |
+| `␣l` `:log` | messages of this run; `⏎` shows details, for API errors the request, trace id and response |
 | `q` | quit |
 
 Status and comments apply to the visual range, else the tagged rows, else the row under the cursor.

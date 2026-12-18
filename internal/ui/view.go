@@ -48,6 +48,10 @@ func (m Model) View() string {
 		screen = overlay(screen, m.viewStatusPicker(), m.width, m.height)
 	case overlayDecision:
 		screen = overlay(screen, m.viewCard(), m.width, m.height)
+	case overlayLog:
+		screen = overlay(screen, m.viewLog(), m.width, m.height)
+	case overlayLogEntry:
+		screen = overlay(screen, m.viewLogEntry(), m.width, m.height)
 	}
 
 	if len(m.seq) > 0 {
@@ -318,7 +322,8 @@ func (m Model) viewCommandLine() string {
 	}
 	if m.msg != "" {
 		if m.msgErr {
-			return sMsgErr.Render(fit(" "+m.msg, m.width))
+			hint := "  ␣l log "
+			return sMsgErr.Render(fit(" "+m.msg, m.width-ansi.StringWidth(hint)) + hint)
 		}
 		return sMsg.Render(fit(" "+m.msg, m.width))
 	}

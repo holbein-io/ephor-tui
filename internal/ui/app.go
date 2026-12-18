@@ -37,6 +37,8 @@ const (
 	overlayDetail
 	overlayStatus
 	overlayDecision
+	overlayLog
+	overlayLogEntry
 )
 
 type screenKind int
@@ -90,6 +92,7 @@ type Model struct {
 	visualPin int
 
 	tri triageState
+	log logState
 
 	seq []string
 
@@ -399,6 +402,10 @@ func (m Model) dispatch(a keymap.Action, key string) (tea.Model, tea.Cmd) {
 		if mm, cmd, ok := m.updateDetail(a, key); ok {
 			return mm, cmd
 		}
+	case overlayLog:
+		return m.updateLog(a)
+	case overlayLogEntry:
+		return m.updateLogEntry(a)
 	case overlayDecision:
 		if mm, cmd, ok := m.updateCard(a, key); ok {
 			return mm, cmd
@@ -423,6 +430,9 @@ func (m Model) dispatch(a keymap.Action, key string) (tea.Model, tea.Cmd) {
 		return m, nil
 	case keymap.Refresh:
 		return m, tea.Batch(m.reload(), m.loadNamespaces(), m.loadSessions())
+	case keymap.Log:
+		m.openLog()
+		return m, nil
 	case keymap.TriageScreen:
 		if m.screen == screenTriage {
 			m.screen = screenFindings
@@ -891,6 +901,9 @@ func (m Model) runCommand(c Command) (tea.Model, tea.Cmd) {
 	case cmdHelp:
 		m.openHelp()
 		return m, nil
+	case cmdLog:
+		m.openLog()
+		return m, nil
 	case cmdNs:
 		return m, m.jumpToNamespace(c.Arg)
 	case cmdMark:
@@ -913,8 +926,15 @@ func (m Model) runCommand(c Command) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m *Model) flash(err error) { m.msg, m.msgErr = err.Error(), true }
-func (m *Model) say(s string)    { m.msg, m.msgErr = s, false }
+func (m *Model) flash(err error) {
+	m.msg, m.msgErr = err.Error(), true
+	m.record(m.msg, err)
+}
+
+func (m *Model) say(s string) {
+	m.msg, m.msgErr = s, false
+	m.record(s, nil)
+}
 
 func (m Model) bodyHeight() int {
 	return max(1, m.height-3-2-1-2)

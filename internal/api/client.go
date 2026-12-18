@@ -33,6 +33,10 @@ func NewClient(server, token string) *Client {
 type Error struct {
 	Status  int
 	Message string
+	Method  string
+	URL     string
+	TraceID string
+	Body    string
 }
 
 func (e *Error) Error() string {
@@ -152,11 +156,13 @@ func (c *Client) do(ctx context.Context, method, path string, query url.Values, 
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode >= 300 {
-		return errorFrom(resp)
+		e := errorFrom(resp)
+		e.Method, e.URL = method, u
+		return e
 	}
 	// a proxy login page is HTML, not JSON
 	if ct := resp.Header.Get("Content-Type"); out != nil && !strings.Contains(ct, "json") {
-		return &Error{Status: resp.StatusCode, Message: "expected JSON, got " + ct + " (login page? check the token)"}
+		return &Error{Status: resp.StatusCode, Message: "expected JSON, got " + ct + " (login page? check the token)", Method: method, URL: u}
 	}
 	if out == nil {
 		return nil
@@ -164,16 +170,18 @@ func (c *Client) do(ctx context.Context, method, path string, query url.Values, 
 	return json.NewDecoder(resp.Body).Decode(out)
 }
 
-func errorFrom(resp *http.Response) error {
-	e := &Error{Status: resp.StatusCode}
+func errorFrom(resp *http.Response) *Error {
 	b, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+	e := &Error{Status: resp.StatusCode, Body: string(b)}
 	var payload struct {
 		Message string `json:"message"`
 		Detail  string `json:"detail"`
 		Error   string `json:"error"`
+		TraceID string `json:"trace_id"`
 	}
 	if json.Unmarshal(b, &payload) == nil {
 		e.Message = cmp.Or(payload.Message, payload.Detail, payload.Error)
+		e.TraceID = payload.TraceID
 	} else if strings.Contains(strings.ToLower(string(b)), "<html") {
 		e.Message = "HTML response (login page? check the token)"
 	}
