@@ -33,7 +33,16 @@ From Ephor 1.0 the API validates an OIDC bearer token on every request. The toke
 Pass the token with:
 
 - `EPHOR_TOKEN=<token>`, or
-- `-token-cmd "<command>"` (or `EPHOR_TOKEN_CMD`): any command that prints a token. It is run on each start, so short-lived tokens stay fresh.
+- `-token-cmd "<command>"` (or `EPHOR_TOKEN_CMD`): any command that prints a token. It is run once, when the TUI starts, and is split on spaces without a shell, so it cannot contain quotes or pipes.
+
+With Microsoft Entra ID and the Azure CLI, after `az login --tenant <tenant id>`:
+
+```sh
+ephor-tui -server https://ephor.example.com \
+  -token-cmd "az account get-access-token --scope api://<client id of ephor>/access_as_user --query accessToken -o tsv"
+```
+
+This needs a scope `access_as_user` on Ephor's app registration with the Azure CLI as an authorized client application; see the Ephor authentication guide. The token is valid for about an hour. When it expires, requests fail with 401 until the TUI is restarted.
 
 A built-in login is planned. Extra headers can be added with `-header "Name: value"` (repeatable), e.g. for a gateway in front of the API.
 
