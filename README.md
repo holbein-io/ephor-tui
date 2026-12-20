@@ -28,14 +28,14 @@ Against the local dev stack (`docker compose up` in the ephor repo) no login is 
 
 ### Authentication
 
-A bearer token is sent when one is configured:
+From Ephor 1.0 the API validates an OIDC bearer token on every request. The token must come from the identity provider Ephor is configured for, carry Ephor's audience, and hold a group or role that maps to an Ephor role. Forwarded identity headers are no longer trusted.
+
+Pass the token with:
 
 - `EPHOR_TOKEN=<token>`, or
-- `-token-cmd "oc whoami -t"` (or `EPHOR_TOKEN_CMD`), run on each start so short-lived tokens stay fresh.
+- `-token-cmd "<command>"` (or `EPHOR_TOKEN_CMD`): any command that prints a token. It is run on each start, so short-lived tokens stay fresh.
 
-On OpenShift this needs the oauth-proxy in front of Ephor to accept bearer tokens (`--openshift-delegate-urls`, with the proxy's service account bound to `system:auth-delegator`).
-
-Extra headers can be added with `-header "Name: value"` (repeatable), e.g. to reach the API directly over a port-forward, where it trusts the `X-Forwarded-User` and `X-Forwarded-Groups` headers normally set by the proxy.
+A built-in login is planned. Extra headers can be added with `-header "Name: value"` (repeatable), e.g. for a gateway in front of the API.
 
 ## Keys
 
