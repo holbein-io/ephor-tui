@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/holbein-io/ephor-tui/compare/v0.2.1...v0.3.0) (2026-12-18)
+
+
+### Features
+
+* prepare and decide triage sessions ([#7](https://github.com/holbein-io/ephor-tui/issues/7)) ([2a5c490](https://github.com/holbein-io/ephor-tui/commit/2a5c4908be7d5f40022105b8b0e0340c6b2b8c50))
+
 ## [0.2.1](https://github.com/holbein-io/ephor-tui/compare/v0.2.0...v0.2.1) (2026-12-18)
 
 
