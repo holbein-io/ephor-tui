@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/holbein-io/ephor-tui/compare/v0.3.0...v0.4.0) (2026-12-21)
+
+
+### Features
+
+* add mode for picking triage findings ([#9](https://github.com/holbein-io/ephor-tui/issues/9)) ([731cc61](https://github.com/holbein-io/ephor-tui/commit/731cc61e1e089441c3f92e00520f607c5c331a46))
+
 ## [0.3.0](https://github.com/holbein-io/ephor-tui/compare/v0.2.1...v0.3.0) (2026-12-18)
 
 
